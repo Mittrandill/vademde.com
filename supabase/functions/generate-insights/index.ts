@@ -6,6 +6,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { recordAiUsage } from '../_shared/aiUsage.ts';
 import { userLocale, localeTag, formatTry, type Locale } from '../_shared/locale.ts';
+import { workspaceBaseCurrency, type BaseCurrency } from '../_shared/baseCurrency.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -39,8 +40,8 @@ interface Fact {
 }
 
 // Kural 1: aynı kategoride 2+ aktif abonelik (ör. iki video servisi).
-async function duplicateSubscriptions(db: ReturnType<typeof createClient<any>>, workspaceId: string, locale: Locale): Promise<Fact[]> {
-  const tl = (minor: number) => formatTry(minor, locale);
+async function duplicateSubscriptions(db: ReturnType<typeof createClient<any>>, workspaceId: string, locale: Locale, base: BaseCurrency = 'TRY'): Promise<Fact[]> {
+  const tl = (minor: number) => formatTry(minor, locale, base);
   const { data: obligations } = await db
     .from('obligations')
     .select('id, title, category_id, currency_code, category:categories(name)')
@@ -62,7 +63,7 @@ async function duplicateSubscriptions(db: ReturnType<typeof createClient<any>>, 
 
   const byCategory = new Map<string, any[]>();
   for (const o of obligations) {
-    if (o.currency_code !== 'TRY' || !nextAmount.has(o.id)) continue; // TRY dışı kurla çevrilmeden toplanmaz
+    if (o.currency_code !== base || !nextAmount.has(o.id)) continue; // ana birim dışı kurla çevrilmeden toplanmaz
     byCategory.set(o.category_id, [...(byCategory.get(o.category_id) ?? []), o]);
   }
 
@@ -87,8 +88,8 @@ async function duplicateSubscriptions(db: ReturnType<typeof createClient<any>>, 
 }
 
 // Kural 2: bir kategorinin son 3 ay arka arkaya artması (≥%10) ve belirgin tutar olması.
-async function risingCategories(db: ReturnType<typeof createClient<any>>, workspaceId: string, locale: Locale): Promise<Fact[]> {
-  const tl = (minor: number) => formatTry(minor, locale);
+async function risingCategories(db: ReturnType<typeof createClient<any>>, workspaceId: string, locale: Locale, base: BaseCurrency = 'TRY'): Promise<Fact[]> {
+  const tl = (minor: number) => formatTry(minor, locale, base);
   const now = new Date();
   const start = new Date(now.getFullYear(), now.getMonth() - 2, 1);
   const { data: rows } = await db
@@ -96,7 +97,7 @@ async function risingCategories(db: ReturnType<typeof createClient<any>>, worksp
     .select('category_id, amount_minor, financing_minor, occurred_at, currency_code, category:categories(name)')
     .eq('workspace_id', workspaceId)
     .eq('direction', 'expense')
-    .eq('currency_code', 'TRY')
+    .eq('currency_code', base)
     .or('description.is.null,description.not.ilike.Kredi Kartı Ekstresi*')
     .gte('occurred_at', start.toISOString())
     .not('category_id', 'is', null)
@@ -153,14 +154,14 @@ function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-async function cashRisk(db: ReturnType<typeof createClient<any>>, workspaceId: string, locale: Locale): Promise<Fact[]> {
-  const tl = (minor: number) => formatTry(minor, locale);
+async function cashRisk(db: ReturnType<typeof createClient<any>>, workspaceId: string, locale: Locale, base: BaseCurrency = 'TRY'): Promise<Fact[]> {
+  const tl = (minor: number) => formatTry(minor, locale, base);
   const { data: accounts } = await db
     .from('accounts')
     .select('id, name, opening_balance_minor')
     .eq('workspace_id', workspaceId)
     .eq('is_archived', false)
-    .eq('currency_code', 'TRY')
+    .eq('currency_code', base)
     .neq('type', 'credit_card');
   if (!accounts?.length) return [];
 
@@ -175,7 +176,7 @@ async function cashRisk(db: ReturnType<typeof createClient<any>>, workspaceId: s
     .eq('workspace_id', workspaceId)
     .in('account_id', accounts.map((a: any) => a.id))
     .in('status', CASH_ACTIVE_STATUSES)
-    .eq('currency_code', 'TRY');
+    .eq('currency_code', base);
   if (!obligations?.length) return [];
 
   const { data: transactions } = await db
@@ -432,11 +433,14 @@ Deno.serve(async (req: Request) => {
   if (entitlementError) return json({ error: 'workspace_access_denied' }, 403);
   if (!entitlements || entitlements.plan === 'free') return json({ error: 'plus_required' }, 403);
 
+  // Kurallar ana birimdeki kayıtlarla çalışır (TRY alanda: TL kayıtlar, önceki davranış). Kur etkisi
+  // kuralı TL karşılığı üzerine kurulu olduğundan yalnızca TRY ana birimde üretilir.
+  const base = await workspaceBaseCurrency(userClient, workspaceId);
   const facts = [
-    ...(await duplicateSubscriptions(userClient, workspaceId, locale)),
-    ...(await risingCategories(userClient, workspaceId, locale)),
-    ...(await cashRisk(userClient, workspaceId, locale)),
-    ...(await rateImpact(userClient, workspaceId, locale)),
+    ...(await duplicateSubscriptions(userClient, workspaceId, locale, base)),
+    ...(await risingCategories(userClient, workspaceId, locale, base)),
+    ...(await cashRisk(userClient, workspaceId, locale, base)),
+    ...(base === 'TRY' ? await rateImpact(userClient, workspaceId, locale) : []),
   ];
 
   const service = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);

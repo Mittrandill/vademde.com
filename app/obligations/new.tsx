@@ -34,6 +34,7 @@ import { listCounterparties } from '@/features/counterparties/api';
 import { listMyWorkspaces } from '@/features/workspaces/api';
 import { getValueUnit, VALUE_UNIT_LABEL } from '@/features/valueUnits/units';
 import { listValueUnitRates } from '@/features/valueUnits/api';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import {
   createObligation,
   createInstallmentPlan,
@@ -252,7 +253,7 @@ function ObligationForm({
   // değiştirilemez; edit modda initial.currency_code sabit kalır (aşağıda salt-okunur
   // gösterilir). Yeni kayıtta workspace'in varsayılan birimi hazır olana kadar 'TRY' ile
   // başlar, aşağıdaki efekt bir kez gerçek varsayımla günceller.
-  const [valueUnitCode, setValueUnitCode] = useState(initial?.currency_code ?? initialCurrency ?? 'TRY');
+  const [valueUnitCode, setValueUnitCode] = useState(initial?.currency_code ?? initialCurrency ?? getBaseCurrency());
   const [valueUnitDefaulted, setValueUnitDefaulted] = useState(!!initial || !!initialCurrency);
   const [totalAmount, setTotalAmount] = useState(() => {
     if (!initial) {
@@ -1081,7 +1082,7 @@ function ObligationForm({
                   }}
                 />
               )}
-              {valueUnitCode !== 'TRY' && !isEditing && !isLendingType ? (
+              {valueUnitCode !== 'TRY' && getBaseCurrency() === 'TRY' && !isEditing && !isLendingType ? (
                 <TextField
                   label={t('obligations.form.exchangeRate', { unit: valueUnit.quantityLabel })}
                   placeholder={currentRateMinor === null ? t('obligations.form.noRate') : amountPlaceholder()}

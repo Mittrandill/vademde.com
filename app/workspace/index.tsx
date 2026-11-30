@@ -10,7 +10,17 @@ import { useReflowKey } from '@/services/reflow';
 import { Button, Group, GroupedRow, GroupedRowIcon, Pressable, Row, Stack, Tag, Text, TextField } from '@/components/primitives';
 import { ScreenHeader } from '@/components/navigation/ScreenHeader';
 import { useSession } from '@/features/auth/useSession';
-import { deleteWorkspace, forgetDeletedWorkspace, listMyWorkspaces, updateWorkspaceName, type Workspace } from '@/features/workspaces/api';
+import {
+  deleteWorkspace,
+  forgetDeletedWorkspace,
+  listMyWorkspaces,
+  updateWorkspaceBaseCurrency,
+  updateWorkspaceName,
+  type Workspace,
+} from '@/features/workspaces/api';
+import { BASE_CURRENCIES, normalizeBaseCurrency, type BaseCurrency } from '@/features/valueUnits/base';
+import { VALUE_UNIT_LABEL } from '@/features/valueUnits/units';
+import { ValueUnitBadge } from '@/components/finance/ValueUnitPicker';
 import { isWorkspaceReadOnly, setPrimaryWorkspace } from '@/features/subscriptions/api';
 import { usePlanEnforcement } from '@/features/subscriptions/usePlanEnforcement';
 import { PlanLimitBanner } from '@/components/subscription/PlanLimitBanner';
@@ -69,6 +79,13 @@ export default function WorkspacesScreen() {
     onError: (error) => Alert.alert(t('workspace.saveFailedTitle'), friendlyErrorMessage(error, t('workspace.genericError'))),
   });
 
+  // Ana para birimi yalnızca gösterim/toplama birimidir: kayıtlar dönüştürülmez, değişiklik geri alınabilir.
+  const baseCurrencyMutation = useMutation({
+    mutationFn: (vars: { id: string; code: BaseCurrency }) => updateWorkspaceBaseCurrency(vars.id, vars.code),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces() }),
+    onError: (error) => Alert.alert(t('workspace.saveFailedTitle'), friendlyErrorMessage(error, t('workspace.genericError'))),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteWorkspace(id),
     onSuccess: (_data, id) => forgetDeletedWorkspace(queryClient, id),
@@ -102,6 +119,10 @@ export default function WorkspacesScreen() {
 
   const workspaces = workspacesQuery.data ?? [];
   const isEmpty = workspacesQuery.isSuccess && workspaces.length === 0;
+  const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId) ?? null;
+  const ownsActiveWorkspace = !!activeWorkspace && activeWorkspace.owner_id === session?.user?.id;
+  const activeBaseCurrency = normalizeBaseCurrency(activeWorkspace?.default_value_unit_code);
+  const pendingBaseCurrency = baseCurrencyMutation.isPending ? baseCurrencyMutation.variables?.code : null;
 
   return (
     <SafeAreaView key={reflowKey} style={{ flex: 1, backgroundColor: theme.colors.backgroundPrimary }}>
@@ -215,6 +236,38 @@ export default function WorkspacesScreen() {
             </Group>
           </Stack>
         )}
+
+        {activeWorkspace ? (
+          <Stack gap="xs">
+            <Text variant="caption" color="textSecondary" style={{ paddingHorizontal: theme.spacing.xxs }}>
+              {t('workspace.baseCurrency.title')} · {activeWorkspace.name}
+            </Text>
+            <Group inset={62}>
+              {BASE_CURRENCIES.map((code) => {
+                const selected = (pendingBaseCurrency ?? activeBaseCurrency) === code;
+                return (
+                  <GroupedRow
+                    key={code}
+                    leading={<ValueUnitBadge unitCode={code} size={34} />}
+                    title={VALUE_UNIT_LABEL[code]}
+                    subtitle={code}
+                    chevron={false}
+                    disabled={!ownsActiveWorkspace || baseCurrencyMutation.isPending}
+                    trailing={selected ? <Ionicons name="checkmark" size={18} color={theme.colors.attentionMarker} /> : undefined}
+                    onPress={
+                      ownsActiveWorkspace && !selected
+                        ? () => baseCurrencyMutation.mutate({ id: activeWorkspace.id, code })
+                        : undefined
+                    }
+                  />
+                );
+              })}
+            </Group>
+            <Text variant="caption" color="textSecondary" style={{ paddingHorizontal: 4 }}>
+              {ownsActiveWorkspace ? t('workspace.baseCurrency.hint') : t('workspace.baseCurrency.ownerOnly')}
+            </Text>
+          </Stack>
+        ) : null}
 
         <Stack gap="xs">
           <Group inset={62}>

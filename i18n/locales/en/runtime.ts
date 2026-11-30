@@ -5,7 +5,7 @@ export const runtime: Messages<typeof tr> = {
   cardDueTitle: '{{account}} payment due',
   appleIdentityFailed: 'Apple authentication could not be completed',
   googleLinkFailed: 'Could not create the Google sign-in link',
-  totalTryAccounts: 'All TRY accounts',
+  totalTryAccounts: 'All {{base}} accounts',
   cardPayment: "Card payment",
   refund: "Refund",
   fee: "Fee / commission",

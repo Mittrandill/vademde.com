@@ -10,6 +10,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { resolveLocale } from '../_shared/locale.ts';
 import { cashAlertContent } from '../_shared/cashAlertContent.ts';
+import { workspaceBaseCurrency } from '../_shared/baseCurrency.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -65,7 +66,7 @@ async function fetchAll<T>(build: (from: number, to: number) => PromiseLike<{ da
 type DueItem = { accountId: string | null; direction: string; dueDate: string; amountMinor: number };
 
 // Pencere içindeki vade kalemleri: taksitli kayıtlar taksit vadelerinden, diğerleri kaydın kendi vadesinden.
-async function loadDueItems(db: Db, workspaceId: string, todayIso: string, limitIso: string): Promise<DueItem[]> {
+async function loadDueItems(db: Db, workspaceId: string, todayIso: string, limitIso: string, base = 'TRY'): Promise<DueItem[]> {
   const obligations = await fetchAll<{
     id: string;
     direction: string;
@@ -78,7 +79,7 @@ async function loadDueItems(db: Db, workspaceId: string, todayIso: string, limit
       .select('id, direction, account_id, due_date, remaining_amount_minor')
       .eq('workspace_id', workspaceId)
       .in('status', ACTIVE_STATUSES)
-      .eq('currency_code', 'TRY')
+      .eq('currency_code', base)
       .order('id')
       .range(from, to)
   );
@@ -190,12 +191,14 @@ async function runCashAlerts(): Promise<Response> {
   const logRows: { workspace_id: string; account_id: string }[] = [];
 
   for (const [workspaceId, userIds] of usersByWorkspace) {
+    // Tahmin ana birimdeki hesap ve kayıtlarla yapılır (TRY alanda: TL, önceki davranış).
+    const base = await workspaceBaseCurrency(db, workspaceId);
     const { data: accounts } = await db
       .from('accounts')
       .select('id, name, type, currency_code, opening_balance_minor')
       .eq('workspace_id', workspaceId)
       .eq('is_archived', false)
-      .eq('currency_code', 'TRY')
+      .eq('currency_code', base)
       .neq('type', 'credit_card');
     if (!accounts?.length) continue;
 
@@ -223,7 +226,7 @@ async function runCashAlerts(): Promise<Response> {
       }
     }
 
-    const items = await loadDueItems(db, workspaceId, todayIso, limitIso);
+    const items = await loadDueItems(db, workspaceId, todayIso, limitIso, base);
     if (items.length === 0) continue;
 
     const { data: recent } = await db
@@ -235,7 +238,7 @@ async function runCashAlerts(): Promise<Response> {
 
     const notify = (accountName: string | null, firstNegativeDate: string, lowest: number, accountKey: string, logId: string) => {
       for (const userId of userIds) {
-        const { title, body } = cashAlertContent(localeByUser.get(userId) ?? 'tr', accountName, firstNegativeDate, lowest);
+        const { title, body } = cashAlertContent(localeByUser.get(userId) ?? 'tr', accountName, firstNegativeDate, lowest, base);
         for (const token of tokensByUser.get(userId) ?? []) {
           messages.push({
             to: token,

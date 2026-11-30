@@ -6,7 +6,7 @@ export const accounts: Messages<typeof tr> = {
     title: 'Accounts',
     newAccount: 'New account',
     totalBalanceUpper: 'TOTAL BALANCE',
-    totalBalanceHint: 'TRY value of your account balances, excluding credit cards',
+    totalBalanceHint: '{{base}} value of your account balances, excluding credit cards',
     totalAccountsUpper: 'TOTAL ACCOUNTS',
     allRecords: 'All records',
     cashUpper: 'CASH',
@@ -160,7 +160,7 @@ export const accounts: Messages<typeof tr> = {
   valueUnits: {
     title: 'Currencies and gold',
     newVault: 'New cash account',
-    vaultsTotal: 'TRY value in cash accounts',
+    vaultsTotal: '{{base}} value in cash accounts',
     vaultsHint: "Not stored; it's calculated from the current rate every time you open the app.",
     ratesUpdated: 'Rates updated {{age}}',
     staleRates_one: ' · {{count}} rate is stale',
@@ -173,9 +173,9 @@ export const accounts: Messages<typeof tr> = {
     foreignObligations: 'Gold and currency payables / receivables · {{count}}',
     payable: 'Payable',
     receivable: 'Receivable',
-    currentRates: 'Current rates in TRY',
+    currentRates: 'Current rates in {{base}}',
     noRate: 'no rate',
-    noRateHint: "Units without a rate don't show a TRY value; the record is kept in its own unit.",
+    noRateHint: "Units without a rate don't show a {{base}} value; the record is kept in its own unit.",
   },
   installments: {
     cardFallback: 'Card',
@@ -291,7 +291,7 @@ export const accounts: Messages<typeof tr> = {
     makeNegative: 'Make balance negative',
     bankHint:
       'The IBAN is stored only for you; lists show its last 4 digits. If the account is already using its overdraft, switch the sign to negative.',
-    cashHint: 'If this cash account holds foreign currency or gold instead of TRY, choose its unit; the balance and transactions are shown in that unit.',
+    cashHint: 'If this cash account holds foreign currency or gold instead of {{base}}, choose its unit; the balance and transactions are shown in that unit.',
     saveFailed: "Couldn't save the account",
   },
 };

@@ -32,6 +32,7 @@ import {
 import { BANKS, resolveBankFromDocument } from '@/features/banks/banks';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { formatAmountInput, formatMinorAmount, parseAmountToMinor } from '@/utils/money';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { isValidIbanFormat, normalizeIban } from '@/utils/iban';
 import { queryKeys, invalidatePaymentRelatedQueries } from '@/services/queryKeys';
 import { showErrorAlert, showSaveSuccess, friendlyErrorMessage } from '@/utils/alerts';
@@ -147,7 +148,7 @@ export default function ReceiptResultScreen() {
       .catch(() => setImageUrl(null));
   }, [document]);
 
-  const currency = document?.currency_code ?? 'TRY';
+  const currency = document?.currency_code ?? getBaseCurrency();
   const amountMinor = parseAmountToMinor(amount);
   const counterpartyName = useMemo(() => {
     if (!document) return null;
@@ -182,7 +183,7 @@ export default function ReceiptResultScreen() {
         type: 'bank',
         bank_code: ownSideBankCode,
         iban: isValidIbanFormat(normalizedIban) ? normalizedIban : null,
-        currency_code: 'TRY',
+        currency_code: getBaseCurrency(),
       });
       return account;
     },

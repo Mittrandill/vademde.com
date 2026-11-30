@@ -16,6 +16,7 @@ import { createAccount, getAccount, updateAccount, type Account } from '@/featur
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { formatAmountInput, parseAmount, parseAmountToMinor, parseValueUnitAmountToMinor } from '@/utils/money';
 import { getValueUnit } from '@/features/valueUnits/units';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { formatIbanInput, isValidIbanFormat, normalizeIban } from '@/utils/iban';
 import { showSaveSuccess, showErrorAlert, friendlyErrorMessage } from '@/utils/alerts';
 import { queryKeys } from '@/services/queryKeys';
@@ -69,7 +70,8 @@ export default function NewAccountScreen() {
   const [creditLimit, setCreditLimit] = useState('');
   const [minimumPaymentRate, setMinimumPaymentRate] = useState('');
   const [overdraftLimit, setOverdraftLimit] = useState('');
-  const [valueUnitCode, setValueUnitCode] = useState('TRY');
+  const baseCurrency = useBaseCurrency();
+  const [valueUnitCode, setValueUnitCode] = useState<string>(baseCurrency);
   const [commissionRate, setCommissionRate] = useState('');
   const [initialized, setInitialized] = useState(false);
   const isCreditCard = type === 'credit_card';
@@ -123,6 +125,10 @@ export default function NewAccountScreen() {
     setInitialized(true);
   }
 
+  // Banka/kart/POS birimi seçilmez: yeni hesap ana para biriminde açılır, düzenlemede mevcut fiat
+  // birimi korunur (ana birim sonradan değişse bile eski hesabın tutarlarının anlamı değişmez).
+  const fixedUnitCode =
+    isEditing && account && getValueUnit(account.currency_code).unitType === 'fiat' ? account.currency_code : baseCurrency;
   const openingPrecision = getValueUnit(valueUnitCode).precision;
   const normalizedIban = normalizeIban(iban);
   const ibanHasError = normalizedIban.length > 0 && !isValidIbanFormat(normalizedIban);
@@ -138,7 +144,7 @@ export default function NewAccountScreen() {
         // preserve legacy opening debt and its timestamp, even though the field is hidden.
         ...(isCreditCard
           ? isEditing ? {} : { opening_balance_minor: 0 }
-          : { opening_balance_minor: parseValueUnitAmountToMinor(openingBalance, isCash ? valueUnitCode : 'TRY') ?? 0 }),
+          : { opening_balance_minor: parseValueUnitAmountToMinor(openingBalance, isCash ? valueUnitCode : fixedUnitCode) ?? 0 }),
         statement_day: isCreditCard && statementDay ? Number(statementDay) : null,
         payment_due_day: isCreditCard && paymentDueDay ? Number(paymentDueDay) : null,
         card_last_four: isCreditCard && cardLastFour ? cardLastFour : null,
@@ -147,7 +153,7 @@ export default function NewAccountScreen() {
         credit_limit_minor: isCreditCard ? parseLimitToMinor(creditLimit) : null,
         minimum_payment_rate: isCreditCard ? parseMinimumPaymentRate(minimumPaymentRate) : null,
         overdraft_limit_minor: isBank ? parseLimitToMinor(overdraftLimit) : null,
-        currency_code: isCash ? valueUnitCode : 'TRY',
+        currency_code: isCash ? valueUnitCode : fixedUnitCode,
         pos_commission_rate: isPos ? parseAmount(commissionRate) : null,
       };
       return isEditing

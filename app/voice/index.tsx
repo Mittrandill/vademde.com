@@ -24,6 +24,7 @@ import { matchBankByName } from '@/features/banks/banks';
 import { submitVoice, type VoiceQuestion, type VoiceResult } from '@/features/voice/api';
 import { VOICE_CLIPS } from '@/features/voice/clips';
 import { voiceDraftRoute, type VoiceDraft } from '@/features/voice/route';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { useVoiceDraftStore } from '@/features/voice/store';
 import { DOCUMENT_TYPE_LABEL } from '@/features/obligations/documentTypes';
 import { getLanguage, t } from '@/i18n';
@@ -303,6 +304,7 @@ function VoiceAssistant() {
     if (!draft || !mountedRef.current) return;
     const typeLabel = draft.documentType ? DOCUMENT_TYPE_LABEL[draft.documentType] : null;
     const route = voiceDraftRoute(draft, {
+      baseCurrency: getBaseCurrency(),
       bankCode: draft.bank ? matchBankByName(draft.bank) : null,
       title: [typeLabel, draft.counterpartyName ?? draft.bank].filter(Boolean).join(' — ') || null,
     });

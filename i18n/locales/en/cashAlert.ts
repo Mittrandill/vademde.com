@@ -7,7 +7,7 @@ export const cashAlert: Messages<typeof tr> = {
   notFoundBody: "A forecast couldn't be calculated for this account.",
   goesNegative: '{{account}} may go negative on {{date}}',
   staysPositive: "{{account}} doesn't go negative in the next {{days}} days",
-  totalHint: 'All recorded due dates, including records without an assigned account, are applied to the total balance of all TRY accounts.',
+  totalHint: 'All recorded due dates, including records without an assigned account, are applied to the total balance of all {{base}} accounts.',
   accountHint: 'The forecast is based on recorded due dates paid from / collected into this account.',
   lowest: 'Projected lowest balance',
   chartA11y: 'Projected balance chart for the next {{days}} days',

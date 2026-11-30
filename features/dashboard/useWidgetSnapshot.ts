@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import type { ObligationDueItem } from '@/features/obligations/api';
 import { DOCUMENT_TYPE_LABEL } from '@/features/obligations/documentTypes';
 import { sumToReferenceMinor, type ValueUnitRate } from '@/features/valueUnits/api';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { formatMinorAmount } from '@/utils/money';
 import { writeWidgetSnapshot, type WidgetDueItem } from '@/services/widgetSync';
 import { getDisplayDecimalSeparator, zeroFractionPattern } from '@/i18n/format';
@@ -93,7 +94,7 @@ export function useWidgetSnapshot(input: Input) {
       );
     const weekPayableMinor = sumWeek('payable');
     const weekReceivableMinor = sumWeek('receivable');
-    const fmt = (minor: number) => trimZeroDecimals(formatMinorAmount(minor, 'TRY'));
+    const fmt = (minor: number) => trimZeroDecimals(formatMinorAmount(minor, getBaseCurrency()));
 
     writeWidgetSnapshot({
       v: 1,

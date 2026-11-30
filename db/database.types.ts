@@ -1691,6 +1691,7 @@ financing_minor: number;
       }
       setup_initial_workspaces: {
         Args: {
+          p_base_currency?: string
           p_mode: string
           p_name?: string
           p_opening_balance_minor?: number

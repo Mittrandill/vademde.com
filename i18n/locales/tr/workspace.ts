@@ -111,4 +111,9 @@ export const workspace = {
     openingBalance: 'Başlangıç bakiyesi (isteğe bağlı)',
     submit: 'Çalışma Alanını Oluştur',
   },
+  baseCurrency: {
+    title: 'Ana para birimi',
+    hint: 'Toplamlar, raporlar ve yeni kayıtlar bu birimle gösterilir. Mevcut kayıtlar kendi biriminde kalır; diğer birimler güncel kurla çevrilir.',
+    ownerOnly: 'Ana para birimini yalnızca alan sahibi değiştirebilir.',
+  },
 };

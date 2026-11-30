@@ -3,6 +3,7 @@ import { initReactI18next, useTranslation } from 'react-i18next';
 import { getLocales } from 'expo-localization';
 
 import { useLanguagePreferenceStore, type LanguagePreference } from '@/store/languagePreferenceStore';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { tr } from './locales/tr';
 import { en } from './locales/en';
 import type { AppLanguage } from './types';
@@ -20,7 +21,17 @@ i18n.use(initReactI18next).init({
   lng: resolveLanguage(useLanguagePreferenceStore.getState().languagePreference),
   fallbackLng: 'tr',
   // React Native metni HTML olarak yorumlamaz; kaçış gereksiz ve "&amp;" gibi bozulmalar üretir.
-  interpolation: { escapeValue: false },
+  interpolation: {
+    escapeValue: false,
+    // {{base}}: aktif çalışma alanının ana para birimi etiketi, her çeviride canlı okunur (getter).
+    // TRY alanda Türkçede "TL", İngilizcede "TRY" — bu özellikten önceki metinlerle birebir aynı.
+    defaultVariables: {
+      get base() {
+        const code = getBaseCurrency();
+        return code === 'TRY' && i18n.language !== 'en' ? 'TL' : code;
+      },
+    },
+  },
   returnNull: false,
 });
 

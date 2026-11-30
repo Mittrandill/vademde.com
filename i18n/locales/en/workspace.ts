@@ -113,4 +113,9 @@ export const workspace: Messages<typeof tr> = {
     openingBalance: 'Opening balance (optional)',
     submit: 'Create Workspace',
   },
+  baseCurrency: {
+    title: 'Main currency',
+    hint: 'Totals, reports and new records use this currency. Existing records keep their own currency; others are converted at the current rate.',
+    ownerOnly: 'Only the workspace owner can change the main currency.',
+  },
 };

@@ -53,6 +53,7 @@ import { groupByDay } from '@/utils/groupByDay';
 import { computeStatementPeriod, periodKeyFor, periodKeyForStatement } from '@/utils/creditCardPeriod';
 import { localDay } from '@/utils/cardDebt';
 import { listValueUnitRates } from '@/features/valueUnits/api';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { capitalizeUi, formatPercent, localeDateFormatter, localeNumberFormatter } from '@/i18n/format';
 import { t } from '@/i18n';
 import { ACCOUNT_TYPE_LABEL } from '@/features/accounts/accountTypes';
@@ -130,7 +131,9 @@ export default function AccountDetailScreen() {
   // biriminde tutulabilir (bkz. app/accounts/new.tsx isCash koşulu); diğer hesap türleri
   // her zaman TRY olduğundan kur sorgusu yalnızca gerektiğinde açılır (bkz. obligations/[id]
   // ile aynı desen — components/finance/ReferenceValueRow.tsx).
-  const isNonTryCash = accountQuery.data?.type === 'cash' && accountQuery.data.currency_code !== 'TRY';
+  // Ana birim dışındaki kasa için karşılık satırı (TRY alanda: TRY dışı kasa, önceki davranış).
+  const baseCurrency = useBaseCurrency();
+  const isNonTryCash = accountQuery.data?.type === 'cash' && accountQuery.data.currency_code !== baseCurrency;
   const ratesQuery = useQuery({
     queryKey: queryKeys.valueUnitRates(),
     queryFn: listValueUnitRates,
@@ -744,7 +747,7 @@ export default function AccountDetailScreen() {
           <Text style={{ fontSize: 38, lineHeight: 44, fontWeight: '700', letterSpacing: -1 }} tabular numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
             {formatMinorAmount(balanceMinor, account.currency_code)}
           </Text>
-          {type === 'cash' && account.currency_code !== 'TRY' ? (
+          {type === 'cash' && account.currency_code !== baseCurrency ? (
             <ReferenceValueRow
               amountMinor={balanceMinor}
               unitCode={account.currency_code}

@@ -64,6 +64,7 @@ import {
 } from '@/features/obligations/documentTypes';
 import { resolveBankFromDocument } from '@/features/banks/banks';
 import { VALUE_UNITS, getValueUnit } from '@/features/valueUnits/units';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { queryKeys, invalidatePaymentRelatedQueries } from '@/services/queryKeys';
 import { syncObligationReminder } from '@/services/notifications';
 import { syncCreditCardStatementReminder } from '@/services/creditCardReminders';
@@ -148,7 +149,7 @@ export default function DocumentReviewScreen() {
   const [selectedBankCode, setSelectedBankCode] = useState<string | null>(null);
   const [extractedBankName, setExtractedBankName] = useState<string | null>(null);
   const [title, setTitle] = useState('');
-  const [valueUnitCode, setValueUnitCode] = useState('TRY');
+  const [valueUnitCode, setValueUnitCode] = useState<string>(getBaseCurrency());
   const [amount, setAmount] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [documentNumber, setDocumentNumber] = useState('');
@@ -308,7 +309,7 @@ export default function DocumentReviewScreen() {
     // okunmuyordu — kayıt her zaman sessizce TRY olarak oluşuyordu. Tanınmayan/boş bir kod
     // gelirse (serbest metin çıktısı) TRY'ye düşülür; kullanıcı yine de PARA BİRİMİ alanından
     // düzeltebilir (bkz. aşağıdaki LowConfidenceHint fieldName="currency").
-    setValueUnitCode(document.currency_code && CURRENCY_CODES.has(document.currency_code) ? document.currency_code : 'TRY');
+    setValueUnitCode(document.currency_code && CURRENCY_CODES.has(document.currency_code) ? document.currency_code : getBaseCurrency());
     setAmount(
       document.total_amount_minor ? formatAmountInput((document.total_amount_minor / 100).toFixed(2).replace('.', getInputDecimalSeparator())) : ''
     );
@@ -771,14 +772,18 @@ export default function DocumentReviewScreen() {
         const staleObligationId = await getUnconfirmedDocumentObligationId(id as string);
         if (staleObligationId) await deleteObligation(staleObligationId);
 
+        // Kredi kartı ekstresi kartın kendi biriminde (TRY alanda her zaman TRY); kart seçilmediyse ana birim.
+        const statementUnit = isCreditCardStatement
+          ? (accountsQuery.data?.find((a) => a.id === accountId && a.type === 'credit_card')?.currency_code ?? getBaseCurrency())
+          : valueUnitCode;
         const obligation = await createObligation({
           workspace_id: activeWorkspaceId,
           direction,
           document_type: documentType,
           title: title.trim() || t('documentReview.document'),
           total_amount_minor: installmentsSumMinor ?? amountMinor,
-          currency_code: isCreditCardStatement ? 'TRY' : valueUnitCode,
-          value_unit_type: getValueUnit(isCreditCardStatement ? 'TRY' : valueUnitCode).unitType,
+          currency_code: statementUnit,
+          value_unit_type: getValueUnit(statementUnit).unitType,
           // Vade alanı boşsa state '' olur; '' ?? null yine '' döndürür ve Postgres date
           // tipine '' yazılamaz (hata kayıtlarında 22007). Boş/bozuk vade null gönderilir.
           due_date: earliestInstallmentDueDate ?? (isoOrNull(dueDate) ? dueDate.trim().slice(0, 10) : null),
@@ -1490,7 +1495,7 @@ export default function DocumentReviewScreen() {
                                 </Text>
                               </Stack>
                               <Text variant="body" tabular>
-                                {formatMinorAmount(item.amount_minor, document.currency_code ?? 'TRY')}
+                                {formatMinorAmount(item.amount_minor, document.currency_code ?? getBaseCurrency())}
                               </Text>
                             </Row>
                             {match ? (
@@ -1531,7 +1536,7 @@ export default function DocumentReviewScreen() {
                                 {item.description || t('documentReview.statementTransaction')} · {cardLineLabel(item.kind)}
                               </Text>
                               <Text variant="body" tabular>
-                                {formatMinorAmount(item.amount_minor, document.currency_code ?? 'TRY')}
+                                {formatMinorAmount(item.amount_minor, document.currency_code ?? getBaseCurrency())}
                               </Text>
                             </Row>
                           ))}

@@ -5,6 +5,7 @@
 // Gemini anahtarı sunucuda kalır (process-document ile aynı secret). Plus plan kapısı vardır.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { userLocale, localeTag, formatTry } from '../_shared/locale.ts';
+import { workspaceBaseCurrency, type BaseCurrency } from '../_shared/baseCurrency.ts';
 import { recordAiUsage } from '../_shared/aiUsage.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -54,7 +55,8 @@ Deno.serve(async (req: Request) => {
   const user = userData?.user;
   if (!user) return json({ error: 'unauthorized' }, 401);
   const locale = await userLocale(db, user.id);
-  const tl = (minor: number) => formatTry(minor, locale);
+  let base: BaseCurrency = 'TRY';
+  const tl = (minor: number) => formatTry(minor, locale, base);
   const dayMonth = new Intl.DateTimeFormat(localeTag(locale), { day: 'numeric', month: 'long' });
 
   let workspaceId: string | undefined;
@@ -76,6 +78,8 @@ Deno.serve(async (req: Request) => {
     .eq('user_id', user.id)
     .maybeSingle();
   if (!member) return json({ error: 'forbidden' }, 403);
+  // Özet yalnızca ana birimdeki kayıtlardan yapılır (TRY alanda: TL kayıtlar, önceki davranış).
+  base = await workspaceBaseCurrency(db, workspaceId);
 
   const { data: entitlements, error: entitlementError } = await db.rpc('get_workspace_entitlements', {
     p_workspace_id: workspaceId,
@@ -90,7 +94,7 @@ Deno.serve(async (req: Request) => {
     .select('direction, amount_minor, financing_minor, occurred_at, currency_code, category:categories(name), counterparty:counterparties(name)')
     .eq('workspace_id', workspaceId)
     .in('direction', ['income', 'expense'])
-    .eq('currency_code', 'TRY')
+    .eq('currency_code', base)
     .or('description.is.null,description.not.ilike.Kredi Kartı Ekstresi*')
     .gte('occurred_at', windowStart.toISOString())
     .limit(MAX_ROWS);
@@ -117,7 +121,10 @@ Deno.serve(async (req: Request) => {
   }
   const context = {
     today: now.toISOString().slice(0, 10),
-    currency: locale === 'en' ? 'TRY (TRY records only; foreign currency records excluded)' : 'TRY (yalnızca TL kayıtlar; döviz kayıtları dahil değil)',
+    currency:
+      base === 'TRY'
+        ? locale === 'en' ? 'TRY (TRY records only; foreign currency records excluded)' : 'TRY (yalnızca TL kayıtlar; döviz kayıtları dahil değil)'
+        : locale === 'en' ? `${base} (${base} records only; other currencies excluded)` : `${base} (yalnızca ${base} kayıtlar; diğer para birimleri dahil değil)`,
     months: Object.fromEntries(
       Object.entries(byMonth).map(([m, v]) => [
         m,

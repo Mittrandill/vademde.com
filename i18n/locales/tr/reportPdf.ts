@@ -50,7 +50,7 @@ export const reportPdf = {
   generatedAt: "Oluşturulma",
   createdWith: "Vademde ile oluşturuldu",
   dataNote: "Tutarlar uygulamaya kaydedilen verilerden hesaplanmıştır.",
-  totalTry: "Toplam (TL hesaplar)",
+  totalTry: "Toplam ({{base}} hesaplar)",
   excessPercent: "Gider geliri {{percent}} aştı",
   openCount_one: "{{count}} açık kayıt",
   openCount_other: "{{count}} açık kayıt",

@@ -14,6 +14,7 @@ export async function userLocale(db: { from: (table: string) => any }, userId: s
   return resolveLocale(data?.locale);
 }
 
-export function formatTry(minor: number, locale: Locale): string {
-  return new Intl.NumberFormat(localeTag(locale), { style: 'currency', currency: 'TRY', maximumFractionDigits: 0 }).format(minor / 100);
+// currency: çalışma alanının ana para birimi (varsayılan TRY — önceki davranış).
+export function formatTry(minor: number, locale: Locale, currency = 'TRY'): string {
+  return new Intl.NumberFormat(localeTag(locale), { style: 'currency', currency, maximumFractionDigits: 0 }).format(minor / 100);
 }

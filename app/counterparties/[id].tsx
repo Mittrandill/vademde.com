@@ -47,6 +47,7 @@ import { queryKeys } from '@/services/queryKeys';
 import { DOCUMENT_TYPE_LABEL } from '@/features/obligations/documentTypes';
 import { showSuccessAlert } from '@/utils/alerts';
 import type { ValueUnitType } from '@/features/valueUnits/units';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { capitalizeUi, localeDateFormatter, upperUi, zeroFractionPattern } from '@/i18n/format';
 import { t, useLanguage } from '@/i18n';
 
@@ -692,7 +693,7 @@ function StatementTable({ entries }: { entries: StatementEntry[] }) {
                 </Text>
                 {closing.runningBalanceMinor !== null ? (
                   <Text tabular style={{ fontSize: 13, fontWeight: '600', color: theme.colors.textSecondary }}>
-                    {signed(closing.runningBalanceMinor, 'TRY')}
+                    {signed(closing.runningBalanceMinor, getBaseCurrency())}
                   </Text>
                 ) : null}
               </View>
@@ -719,8 +720,8 @@ function StatementTableRow({ entry, last }: { entry: StatementEntry; last: boole
     shortDateFormatter.format(new Date(entry.date)),
     isInstrument && entry.dueDate ? t('counterparties.detail.dueLower', { date: shortDateFormatter.format(new Date(entry.dueDate)) }) : entry.subtitle,
     entry.fxRateTryMinor
-      ? t(entry.fxRateEstimated ? 'counterparties.detail.rateEstimated' : 'counterparties.detail.rate', { rate: formatMinorAmount(entry.fxRateTryMinor) })
-      : entry.currencyCode !== 'TRY'
+      ? t(entry.fxRateEstimated ? 'counterparties.detail.rateEstimated' : 'counterparties.detail.rate', { rate: formatMinorAmount(entry.fxRateTryMinor, 'TRY') })
+      : entry.currencyCode !== 'TRY' && entry.currencyCode !== getBaseCurrency()
         ? t('counterparties.detail.rateMissing')
         : null,
     isInstrument && entry.status ? (DONE_STATUSES.has(entry.status) ? OBLIGATION_STATUS_LABEL[entry.status as ObligationStatus] : t('counterparties.detail.pending')) : null,
@@ -760,7 +761,7 @@ function StatementTableRow({ entry, last }: { entry: StatementEntry; last: boole
         {wholeAmount(entry.amountMinor, entry.currencyCode)}
       </Text>
       <Text tabular numberOfLines={1} style={{ width: TABLE_COLUMNS.balance, textAlign: 'right', fontSize: 15, fontWeight: '600' }}>
-        {entry.runningBalanceMinor !== null ? signed(entry.runningBalanceMinor, 'TRY') : '—'}
+        {entry.runningBalanceMinor !== null ? signed(entry.runningBalanceMinor, getBaseCurrency()) : '—'}
       </Text>
     </Pressable>
   );

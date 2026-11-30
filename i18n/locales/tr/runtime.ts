@@ -2,7 +2,7 @@ export const runtime = {
   cardDueTitle: '{{account}} son ödeme',
   appleIdentityFailed: 'Apple kimlik doğrulaması tamamlanamadı',
   googleLinkFailed: 'Google giriş bağlantısı oluşturulamadı',
-  totalTryAccounts: 'Tüm TL hesaplar',
+  totalTryAccounts: 'Tüm {{base}} hesaplar',
   cardPayment: "Kart ödemesi",
   refund: "İade",
   fee: "Ücret / komisyon",

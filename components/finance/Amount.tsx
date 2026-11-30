@@ -1,4 +1,5 @@
 import { Text, type TextProps } from '@/components/primitives';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { formatMinorAmount, formatValueUnitAmount } from '@/utils/money';
 import type { ThemeColors } from '@/theme/colors';
 import type { ValueUnitType } from '@/features/valueUnits/units';
@@ -37,7 +38,7 @@ const COLOR: Record<AmountDirection, keyof ThemeColors> = {
 
 export function Amount({
   amountMinor,
-  currencyCode = 'TRY',
+  currencyCode: currencyCodeProp,
   direction,
   overdue,
   valueUnitType,
@@ -46,6 +47,8 @@ export function Amount({
   style,
   ...rest
 }: AmountProps) {
+  const baseCurrency = useBaseCurrency();
+  const currencyCode = currencyCodeProp ?? baseCurrency;
   const color = overdue ? 'danger' : direction ? COLOR[direction] : 'textPrimary';
   const prefix = prefixOverride ?? (direction ? (PREFIX[direction] ?? '') : '');
   const formatted =

@@ -13,6 +13,7 @@ import { ServiceLogo } from '@/components/finance/ServiceLogo';
 import { SERVICE_NAME } from '@/features/services/services';
 import { ACTIVE_OBLIGATION_STATUSES, listInstallmentsDue, type ObligationDueItem } from '@/features/obligations/api';
 import { convertToReferenceMinor, listValueUnitRates } from '@/features/valueUnits/api';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { queryKeys } from '@/services/queryKeys';
 import { formatMinorAmount, formatValueUnitAmount } from '@/utils/money';
@@ -72,6 +73,7 @@ export default function SubscriptionsScreen() {
 
   const ratesQuery = useQuery({ queryKey: queryKeys.valueUnitRates(), queryFn: listValueUnitRates });
   const rates = useMemo(() => ratesQuery.data ?? [], [ratesQuery.data]);
+  const baseCurrency = useBaseCurrency();
 
   const rows = useMemo<SubscriptionRow[]>(() => {
     const today = startOfDay(new Date());
@@ -87,7 +89,7 @@ export default function SubscriptionsScreen() {
       const trialDays = item.trial_ends_on
         ? Math.round((startOfDay(new Date(item.trial_ends_on)).getTime() - today.getTime()) / DAY_MS)
         : null;
-      const fullReference = convertToReferenceMinor(item.total_amount_minor, item.currency_code, rates)?.amountMinor ?? null;
+      const fullReference = convertToReferenceMinor(item.total_amount_minor, item.currency_code, rates, baseCurrency)?.amountMinor ?? null;
       return {
         yearly,
         trialDaysLeft: trialDays !== null && trialDays >= 0 ? trialDays : null,
@@ -97,10 +99,10 @@ export default function SubscriptionsScreen() {
         referenceMinor: fullReference === null ? null : yearly ? Math.round(fullReference / 12) : fullReference,
       };
     });
-  }, [installmentsQuery.data, rates]);
+  }, [installmentsQuery.data, rates, baseCurrency]);
 
   const monthlyTotalMinor = rows.reduce((sum, r) => sum + (r.referenceMinor ?? 0), 0);
-  const hasForeign = rows.some((r) => r.item.currency_code !== 'TRY');
+  const hasForeign = rows.some((r) => r.item.currency_code !== baseCurrency);
 
   const groups = useMemo(() => {
     const sorted = [...rows];
@@ -217,7 +219,8 @@ export default function SubscriptionsScreen() {
 function SubscriptionRowView({ row }: { row: SubscriptionRow }) {
   const theme = useTheme();
   const { item, daysLeft, dueDate, referenceMinor, yearly, trialDaysLeft } = row;
-  const foreign = item.currency_code !== 'TRY';
+  const baseCurrency = useBaseCurrency();
+  const foreign = item.currency_code !== baseCurrency;
   const tag =
     trialDaysLeft !== null && trialDaysLeft <= 14
       ? trialDaysLeft === 0

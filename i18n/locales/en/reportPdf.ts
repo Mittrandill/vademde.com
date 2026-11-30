@@ -53,7 +53,7 @@ export const reportPdf: Messages<typeof tr> = {
   generatedAt: "Generated",
   createdWith: "Created with Vademde",
   dataNote: "Amounts are calculated from data recorded in the app.",
-  totalTry: "Total (TRY accounts)",
+  totalTry: "Total ({{base}} accounts)",
   excessPercent: "Expenses exceeded income by {{percent}}",
   openCount_one: "{{count}} open record",
   openCount_other: "{{count}} open records",

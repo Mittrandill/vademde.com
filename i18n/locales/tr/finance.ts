@@ -211,7 +211,7 @@ export const finance = {
     hoursAgo_other: '{{count}} saat önce',
     daysAgo_one: '{{count}} gün önce',
     daysAgo_other: '{{count}} gün önce',
-    noRate: 'Güncel TL karşılığı için kur bilgisi bulunamadı.',
+    noRate: 'Güncel {{base}} karşılığı için kur bilgisi bulunamadı.',
     approx: '≈ {{amount}} (güncel kur{{stale}})',
     stale: ', {{age}} güncellendi',
   },

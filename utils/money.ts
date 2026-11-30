@@ -1,6 +1,7 @@
 // docs/01-finansal-kayit-modeli.md §8.1 — tutarlar en küçük para birimiyle (kuruş) tam sayı
 // olarak tutulur; para birimi ISO koduyla saklanır. Görüntüleme uygulama diline göre yerelleştirilir.
 import { getValueUnit } from '@/features/valueUnits/units';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { getLocaleTag } from '@/i18n';
 import { getInputDecimalSeparator, getInputGroupSeparator } from '@/i18n/format';
 
@@ -85,9 +86,11 @@ export function fromMinorUnits(amountMinor: number): number {
   return amountMinor / 100;
 }
 
+// Para birimi verilmezse aktif çalışma alanının ana para birimi kullanılır (toplamlar bu yolla
+// gösterilir); TRY alanlarda bu her zaman 'TRY'dir (bkz. features/valueUnits/base.ts).
 export function formatMinorAmount(
   amountMinor: number,
-  currencyCode: string = 'TRY',
+  currencyCode: string = getBaseCurrency(),
   locale: string = getLocaleTag()
 ): string {
   // Kıymetli maden kodları (gram_altin, ceyrek_altin...) ISO 4217 değildir ve sikkelerde

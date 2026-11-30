@@ -17,6 +17,7 @@ import { getAccountBalances } from '@/features/reports/api';
 import { ACTIVE_OBLIGATION_STATUSES, listObligations } from '@/features/obligations/api';
 import { VALUE_UNITS, getValueUnit } from '@/features/valueUnits/units';
 import { convertToReferenceMinor, isRateStale, listValueUnitRates } from '@/features/valueUnits/api';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { queryKeys } from '@/services/queryKeys';
 import { formatMinorAmount } from '@/utils/money';
@@ -58,41 +59,48 @@ export default function ValueUnitsScreen() {
   });
   const ratesQuery = useQuery({ queryKey: queryKeys.valueUnitRates(), queryFn: listValueUnitRates });
   const rates = useMemo(() => ratesQuery.data ?? [], [ratesQuery.data]);
+  const baseCurrency = useBaseCurrency();
 
   const vaults = useMemo(() => {
     const balanceById = new Map((balancesQuery.data ?? []).map((b) => [b.accountId, b.balanceMinor]));
     return (accountsQuery.data ?? [])
-      .filter((a) => a.type === 'cash' && a.currency_code !== 'TRY')
+      .filter((a) => a.type === 'cash' && a.currency_code !== baseCurrency)
       .map((a) => {
         const amountMinor = balanceById.get(a.id) ?? a.opening_balance_minor;
         return {
           account: a,
           amountMinor,
-          reference: convertToReferenceMinor(amountMinor, a.currency_code, rates),
+          reference: convertToReferenceMinor(amountMinor, a.currency_code, rates, baseCurrency),
         };
       });
-  }, [accountsQuery.data, balancesQuery.data, rates]);
+  }, [accountsQuery.data, balancesQuery.data, rates, baseCurrency]);
 
   const foreignObligations = useMemo(
     () =>
       (obligationsQuery.data ?? [])
-        .filter((o) => o.currency_code !== 'TRY' && o.remaining_amount_minor > 0)
+        .filter((o) => o.currency_code !== baseCurrency && o.remaining_amount_minor > 0)
         .map((o) => ({
           obligation: o,
-          reference: convertToReferenceMinor(o.remaining_amount_minor, o.currency_code, rates),
+          reference: convertToReferenceMinor(o.remaining_amount_minor, o.currency_code, rates, baseCurrency),
         })),
-    [obligationsQuery.data, rates]
+    [obligationsQuery.data, rates, baseCurrency]
   );
 
   const totalReferenceMinor = vaults.reduce((sum, v) => sum + (v.reference?.amountMinor ?? 0), 0);
 
   const sortedRates = useMemo(() => {
     const order = new Map(VALUE_UNITS.map((u, i) => [u.code, i]));
-    return VALUE_UNITS.filter((u) => u.code !== 'TRY').map((unit) => ({
-      unit,
-      rate: rates.find((r) => r.unit_code === unit.code) ?? null,
-    })).sort((a, b) => (order.get(a.unit.code) ?? 0) - (order.get(b.unit.code) ?? 0));
-  }, [rates]);
+    // Kurlar 1 tam birimin ana birim karşılığıdır. TRY alanda saklı TL kuru aynen gösterilir;
+    // diğer ana birimlerde TL dahil her birim ana birime çevrilir.
+    return VALUE_UNITS.filter((u) => u.code !== baseCurrency).map((unit) => {
+      const row = rates.find((r) => r.unit_code === unit.code) ?? null;
+      const valueMinor =
+        baseCurrency === 'TRY'
+          ? (row?.try_equivalent_minor ?? null)
+          : (convertToReferenceMinor(10 ** unit.precision, unit.code, rates, baseCurrency)?.amountMinor ?? null);
+      return { unit, rate: valueMinor === null ? null : { valueMinor } };
+    }).sort((a, b) => (order.get(a.unit.code) ?? 0) - (order.get(b.unit.code) ?? 0));
+  }, [rates, baseCurrency]);
 
   const staleCount = rates.filter((r) => isRateStale(r.cached_at)).length;
   const newestCache = rates.reduce<string | null>((n, r) => (!n || r.cached_at > n ? r.cached_at : n), null);
@@ -219,7 +227,7 @@ export default function ValueUnitsScreen() {
                     trailing={
                       rate ? (
                         <Text tabular style={{ fontWeight: '600' }}>
-                          {formatMinorAmount(rate.try_equivalent_minor)}
+                          {formatMinorAmount(rate.valueMinor, baseCurrency)}
                         </Text>
                       ) : (
                         <Text variant="caption" color="textSecondary">

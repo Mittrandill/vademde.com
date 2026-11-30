@@ -213,7 +213,7 @@ export const finance: Messages<typeof tr> = {
     hoursAgo_other: '{{count}} hours ago',
     daysAgo_one: '{{count}} day ago',
     daysAgo_other: '{{count}} days ago',
-    noRate: 'No exchange rate found for the current TRY value.',
+    noRate: 'No exchange rate found for the current {{base}} value.',
     approx: '≈ {{amount}} (current rate{{stale}})',
     stale: ', updated {{age}}',
   },

@@ -46,6 +46,7 @@ import { useLanguage } from "@/i18n";
 import { useWorkspaceStore } from "@/store/workspaceStore";
 import { useMyWorkspaceRole } from "@/features/workspaces/useMyWorkspaceRole";
 import { formatMinorAmount, parseAmountToMinor } from "@/utils/money";
+import { getBaseCurrency } from "@/features/valueUnits/base";
 import { formatNumericDate } from "@/i18n/format";
 import { useExitGuard } from "@/utils/useExitGuard";
 import { localIsoDate } from "@/features/obligations/api";
@@ -158,7 +159,7 @@ export function AssetsScreen() {
         <>
           {(Object.keys(totals).length
             ? Object.entries(totals)
-            : [["TRY", null]]
+            : [[getBaseCurrency(), null]]
           ).map(([c, n], index) => (
             <FinanceListHero
               key={String(c)}
@@ -587,7 +588,7 @@ function AssetForm({ initial }: { initial?: OwnedAsset }) {
   const [form, setForm] = useState({
     name: initial?.name ?? "",
     kind: initial?.kind ?? "home",
-    currency: initial?.currency_code ?? "TRY",
+    currency: initial?.currency_code ?? getBaseCurrency(),
     value:
       initial?.estimated_value_minor == null
         ? ""

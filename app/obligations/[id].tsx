@@ -75,6 +75,7 @@ import {
 } from '@/features/obligations/documentTypes';
 import { getValueUnit } from '@/features/valueUnits/units';
 import { listValueUnitRates } from '@/features/valueUnits/api';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { queryKeys, invalidatePaymentRelatedQueries } from '@/services/queryKeys';
 import { syncObligationReminder } from '@/services/notifications';
 import { InstrumentLifecycle } from '@/components/finance/InstrumentLifecycle';
@@ -153,7 +154,9 @@ export default function ObligationDetailScreen() {
   // docs/01-finansal-kayit-modeli.md §3.5 — kıymetli maden/döviz kaydının TL karşılığı
   // kalıcı saklanmaz, her görüntülemede canlı fiyattan hesaplanır; yalnızca TRY dışı
   // kayıtlarda gerektiği için sorgu her ekranda değil burada, koşullu olarak açılır.
-  const isTry = (detailQuery.data?.obligation.currency_code ?? 'TRY') === 'TRY';
+  // Ana para birimindeki kayıtta karşılık satırı gösterilmez (TRY alanda: TRY kayıt, önceki davranış).
+  const baseCurrency = useBaseCurrency();
+  const isTry = (detailQuery.data?.obligation.currency_code ?? baseCurrency) === baseCurrency;
   const ratesQuery = useQuery({
     queryKey: queryKeys.valueUnitRates(),
     queryFn: listValueUnitRates,

@@ -2,6 +2,7 @@ import { View } from 'react-native';
 
 import { Text } from '@/components/primitives';
 import type { ThemeColors } from '@/theme/colors';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { formatMinorAmount } from '@/utils/money';
 import { t } from '@/i18n';
 
@@ -28,12 +29,13 @@ function splitAmount(formatted: string) {
 
 export function HeroAmount({
   amountMinor,
-  currencyCode = 'TRY',
+  currencyCode: currencyCodeProp,
   baseSize = 56,
   color = 'textPrimary',
   hidden,
 }: HeroAmountProps) {
-  const formatted = formatMinorAmount(amountMinor, currencyCode);
+  const baseCurrency = useBaseCurrency();
+  const formatted = formatMinorAmount(amountMinor, currencyCodeProp ?? baseCurrency);
   const { whole, fraction, suffix } = splitAmount(formatted);
 
   const shown = hidden ? '••••••' : whole;

@@ -4,6 +4,7 @@ import type { ReceiptMatchReason } from './matchReasons';
 
 import { supabase } from '@/services/supabase';
 import { useWorkspaceEntitlements } from '@/features/subscriptions/useWorkspaceEntitlements';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import {
   getDocument,
   getSignedUrl,
@@ -413,7 +414,7 @@ export async function listReceiptArchive({
       counterpartyId: null,
       counterpartyName: doc.counterparty_name,
       amountMinor: doc.total_amount_minor,
-      currencyCode: doc.currency_code ?? 'TRY',
+      currencyCode: doc.currency_code ?? getBaseCurrency(),
       date: doc.created_at,
       obligationId: null,
     };

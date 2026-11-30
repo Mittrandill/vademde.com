@@ -13,6 +13,7 @@ import {
   localIsoDate,
 } from '@/features/obligations/api';
 import { queryKeys } from '@/services/queryKeys';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { projectBalance, type CashForecast, type ForecastItem } from './forecast';
 
 /** Hesabı atanmamış kayıtları da içeren, tüm TL hesapların toplamı için sentetik tahmin kimliği. */
@@ -32,6 +33,8 @@ export interface AccountForecast {
 // Hesap bazlı 30 günlük tahmin. Kredi kartı (borç hesabı) ve TL dışı hesaplar dışarıda bırakılır.
 export function useCashForecasts(workspaceId: string | null) {
   const enabled = !!workspaceId;
+  // Nakit tahmini ana para birimindeki hesap ve kayıtlarla yapılır (TRY alanda: TRY, önceki davranış).
+  const baseCurrency = useBaseCurrency();
   const language = useLanguage();
 
   const accountsQuery = useQuery({
@@ -69,7 +72,7 @@ export function useCashForecasts(workspaceId: string | null) {
     horizon.setDate(horizon.getDate() + FORECAST_DAYS);
     const horizonIso = localIsoDate(horizon);
 
-    const tryAccounts = (accountsQuery.data ?? []).filter((a) => a.type !== 'credit_card' && a.currency_code === 'TRY');
+    const tryAccounts = (accountsQuery.data ?? []).filter((a) => a.type !== 'credit_card' && a.currency_code === baseCurrency);
     const toItem = (o: ObligationDueItem): ForecastItem => ({
       dueDate: o.due_date as string,
       amountMinor: o.remaining_amount_minor,
@@ -78,7 +81,7 @@ export function useCashForecasts(workspaceId: string | null) {
       obligationId: o.id,
     });
     const forecastable = all.filter(
-      (o) => o.currency_code === 'TRY' && o.remaining_amount_minor > 0 && !!o.due_date && (o.due_date as string) <= horizonIso
+      (o) => o.currency_code === baseCurrency && o.remaining_amount_minor > 0 && !!o.due_date && (o.due_date as string) <= horizonIso
     );
 
     const perAccount = tryAccounts.map((account) => {
@@ -86,7 +89,7 @@ export function useCashForecasts(workspaceId: string | null) {
           .filter(
             (o) =>
               o.account_id === account.id &&
-              o.currency_code === 'TRY' &&
+              o.currency_code === baseCurrency &&
               o.remaining_amount_minor > 0 &&
               !!o.due_date &&
               o.due_date <= horizonIso
@@ -129,7 +132,7 @@ export function useCashForecasts(workspaceId: string | null) {
     ];
   // Forecast titles depend on the current language.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountsQuery.data, balancesQuery.data, obligationsQuery.data, installmentsQuery.data, language]);
+  }, [accountsQuery.data, balancesQuery.data, obligationsQuery.data, installmentsQuery.data, language, baseCurrency]);
 
   const isLoading = accountsQuery.isLoading || balancesQuery.isLoading;
   return { forecasts, isLoading };

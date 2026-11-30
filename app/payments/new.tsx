@@ -59,6 +59,7 @@ import { useWorkspaceStore } from '@/store/workspaceStore';
 import { addMonthsToIsoDate } from '@/utils/installmentPlan';
 import { formatAmountInput, formatMinorAmount, parseAmountToMinor, parseValueUnitAmountToMinor } from '@/utils/money';
 import { listValueUnitRates } from '@/features/valueUnits/api';
+import { getBaseCurrency, useBaseCurrency } from '@/features/valueUnits/base';
 import { friendlyErrorMessage, isNetworkError, showErrorAlert, showSaveSuccess } from '@/utils/alerts';
 import { invalidatePaymentRelatedQueries, queryKeys } from '@/services/queryKeys';
 import { syncObligationReminder } from '@/services/notifications';
@@ -148,7 +149,7 @@ export default function SettlementScreen() {
       direction={direction}
       initialCounterpartyId={preselected?.counterparty_id ?? (typeof params.counterpartyId === 'string' ? params.counterpartyId : null)}
       preselectedObligationId={preselected?.id ?? null}
-      currencyCode={preselected?.currency_code ?? 'TRY'}
+      currencyCode={preselected?.currency_code ?? getBaseCurrency()}
       initialMethod={method}
       initialAmountMinor={amountMinor && Number.isFinite(amountMinor) && amountMinor > 0 ? amountMinor : undefined}
       initialAccountId={typeof params.accountId === 'string' ? params.accountId : undefined}
@@ -190,6 +191,9 @@ function SettlementForm({
   const userId = session?.user.id;
   const queryClient = useQueryClient();
   const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+  // TL işlem kuru alanı yalnızca TRY ana birimli alanda sorulur; diğerlerinde kur, veritabanı
+  // trigger'ı tarafından güncel kurla yazılır (payments_fill_fx_rate).
+  const baseCurrency = useBaseCurrency();
   const isPayable = direction === 'payable';
   const precision = getValueUnit(currencyCode).precision;
 
@@ -1045,7 +1049,7 @@ function SettlementForm({
                   />
                 )}
                 <DateField label={t('payments.date')} value={dateStr} onChangeText={setDateStr} />
-                {currencyCode !== 'TRY' ? (
+                {currencyCode !== 'TRY' && baseCurrency === 'TRY' ? (
                   <TextField
                     label={t('payments.exchangeRate', { unit: getValueUnit(currencyCode).quantityLabel })}
                     placeholder={currentRateMinor === null ? t('payments.noRate') : amountPlaceholder()}

@@ -2,6 +2,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 import { formatMinorAmount } from '@/utils/money';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import type {
   AccountBalanceReportItem,
   CashFlowBucket,
@@ -151,7 +152,8 @@ function buildPaginationScript(): string {
 })();`;
 }
 
-const money = (minor: number, currency = 'TRY') => formatMinorAmount(minor, currency);
+// Para birimi verilmezse aktif çalışma alanının ana birimi (formatMinorAmount varsayılanı).
+const money = (minor: number, currency?: string) => formatMinorAmount(minor, currency);
 
 // Marka sembolü (components/brand/VademdeMark.tsx ile aynı çizim). Kâğıt beyaz olduğu için "V" grafit,
 // çubuklar marka renklerinde sabit.
@@ -347,7 +349,8 @@ export function buildReportHtml(input: ReportPdfInput): string {
   }
 
   if (sec.accounts) {
-    const tryTotal = input.accountBalances.filter((a) => a.currencyCode === 'TRY').reduce((s, a) => s + a.balanceMinor, 0);
+    const baseCurrency = getBaseCurrency();
+    const tryTotal = input.accountBalances.filter((a) => a.currencyCode === baseCurrency).reduce((s, a) => s + a.balanceMinor, 0);
     parts.push(
       section(
         t('reportPdf.accountBalances'),

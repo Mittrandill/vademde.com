@@ -31,6 +31,7 @@ import { ACTIVE_OBLIGATION_STATUSES, listObligations, type ObligationWithRelatio
 import { useWorkspaceStore } from '@/store/workspaceStore';
 import { showSaveSuccess, showErrorAlert, friendlyErrorMessage } from '@/utils/alerts';
 import { formatAmountInput, formatMinorAmount, parseValueUnitAmountToMinor } from '@/utils/money';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { getValueUnit } from '@/features/valueUnits/units';
 import { ReceiptAttachField } from '@/components/finance/ReceiptAttachField';
 import { ScanPromptBanner } from '@/components/finance/ScanPromptBanner';
@@ -236,7 +237,7 @@ function TransactionForm({
   // (kasaya nakit çekme gibi) POS yine seçilebilir kalır.
   const payableAccounts = accounts.filter((a) => a.type !== 'pos');
   const accountsForDirection = direction === 'expense' ? payableAccounts : accounts;
-  const unitCode = accounts.find((a) => a.id === accountId)?.currency_code ?? initial?.currency_code ?? 'TRY';
+  const unitCode = accounts.find((a) => a.id === accountId)?.currency_code ?? initial?.currency_code ?? getBaseCurrency();
   const unitPrecision = getValueUnit(unitCode).precision;
 
   // Dekont (Plus): yeni seçilen dosya ya da düzenlemede mevcut bağlantı. Transfer hareketlerinde

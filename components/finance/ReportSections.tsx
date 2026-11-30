@@ -12,7 +12,8 @@ import { PersonAvatar } from './PersonAvatar';
 import { BankLogo } from './BankLogo';
 import { ValueUnitBadge } from './ValueUnitPicker';
 import { getValueUnit } from '@/features/valueUnits/units';
-import { isRateStale, type ValueUnitRate } from '@/features/valueUnits/api';
+import { convertToReferenceMinor, isRateStale, type ValueUnitRate } from '@/features/valueUnits/api';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import type {
   AccountBalanceReportItem,
   CashFlowBucket,
@@ -25,7 +26,7 @@ import { t } from '@/i18n';
 
 // Raporlar (görsel referans: koyu tema finans raporları): her blok kendi kartında, kart başlığı
 // solda, sağda açıklama/segment ve ayrıntıyı açan daire ok düğmesi. Satır arası ince ayırıcı.
-const wholeAmount = (minor: number, currency = 'TRY') => formatMinorAmount(minor, currency).replace(zeroFractionPattern(), '');
+const wholeAmount = (minor: number, currency?: string) => formatMinorAmount(minor, currency).replace(zeroFractionPattern(), '');
 
 /** Önceki döneme göre yüzde değişim; önceki değer yoksa ya da sıfırsa null. */
 export function percentChange(current: number, previous: number | null): number | null {
@@ -640,8 +641,12 @@ export function AccountRows({ items }: { items: AccountBalanceReportItem[] }) {
 
 export function RateRows({ rates, ageText, limit }: { rates: ValueUnitRate[]; ageText: string | null; limit?: number }) {
   const theme = useTheme();
-  if (rates.length === 0) return <EmptyText text={t('reports.sections.noRates')} />;
-  const shown = limit ? rates.slice(0, limit) : rates;
+  // Kur, 1 tam birimin ana birim karşılığıdır: TRY alanda saklı TL kuru aynen; diğerlerinde
+  // ana birime çevrilir ve ana birimin kendi satırı gösterilmez.
+  const baseCurrency = useBaseCurrency();
+  const visible = baseCurrency === 'TRY' ? rates : rates.filter((r) => r.unit_code !== baseCurrency);
+  if (visible.length === 0) return <EmptyText text={t('reports.sections.noRates')} />;
+  const shown = limit ? visible.slice(0, limit) : visible;
   return (
     <View>
       {shown.map((rate, index) => {
@@ -657,7 +662,12 @@ export function RateRows({ rates, ageText, limit }: { rates: ValueUnitRate[]; ag
             </Text>
             {stale ? <Tag label={t('reports.sections.staleRate')} tone="brand" /> : null}
             <Text tabular style={{ fontSize: 15, fontWeight: '600' }}>
-              {formatMinorAmount(rate.try_equivalent_minor)}
+              {baseCurrency === 'TRY'
+                ? formatMinorAmount(rate.try_equivalent_minor, 'TRY')
+                : (() => {
+                    const value = convertToReferenceMinor(10 ** getValueUnit(rate.unit_code).precision, rate.unit_code, rates, baseCurrency);
+                    return value ? formatMinorAmount(value.amountMinor, baseCurrency) : '—';
+                  })()}
             </Text>
           </View>
         );

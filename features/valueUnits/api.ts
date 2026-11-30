@@ -2,6 +2,7 @@ import { t } from '@/i18n';
 import { supabase } from '@/services/supabase';
 import type { Tables } from '@/db/database.types';
 import { getValueUnit } from '@/features/valueUnits/units';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 
 export type ValueUnitRate = Tables<'value_unit_rates'>;
 
@@ -48,7 +49,48 @@ export function isRateStale(cachedAt: string): boolean {
 // kalıcı olarak saklanmaz, her görüntülemede canlı fiyattan hesaplanır. Kur satırı yoksa
 // null döner; kaydın kendi tutarı bundan etkilenmez, çağıran taraf yalnızca "≈ TL" satırını
 // göstermez.
+// Ana para birimi TRY değilse (bkz. features/valueUnits/base.ts) önce TL karşılığı bulunur, sonra
+// ana birimin güncel TL kuruna bölünür. TRY ana birimde bu dal hiç çalışmaz; hesaplama aynen kalır.
 export function convertToReferenceMinor(
+  amountMinor: number,
+  unitCode: string,
+  rates: ValueUnitRate[],
+  baseCode: string = getBaseCurrency()
+): ReferenceValue | null {
+  if (baseCode !== 'TRY') return convertToBaseMinor(amountMinor, unitCode, rates, baseCode);
+  return convertToTryMinor(amountMinor, unitCode, rates);
+}
+
+function convertToBaseMinor(
+  amountMinor: number,
+  unitCode: string,
+  rates: ValueUnitRate[],
+  baseCode: string
+): ReferenceValue | null {
+  if (unitCode === baseCode) return { amountMinor, cachedAt: new Date().toISOString(), isStale: false };
+  const tryValue = convertToTryMinor(amountMinor, unitCode, rates);
+  if (!tryValue) return null;
+  return tryMinorToBase(tryValue.amountMinor, rates, baseCode, unitCode === 'TRY' ? null : tryValue.cachedAt);
+}
+
+// TL kuruş tutarını ana birimin en küçük birimine çevirir (ana birimler fiat, hassasiyet 2).
+function tryMinorToBase(
+  tryMinor: number,
+  rates: ValueUnitRate[],
+  baseCode: string,
+  sourceCachedAt: string | null
+): ReferenceValue | null {
+  const baseRate = rates.find((r) => r.unit_code === baseCode);
+  if (!baseRate || baseRate.try_equivalent_minor <= 0) return null;
+  const amountMinor = Math.round((tryMinor * 10 ** getValueUnit(baseCode).precision) / baseRate.try_equivalent_minor);
+  const cachedAt =
+    sourceCachedAt && new Date(sourceCachedAt).getTime() < new Date(baseRate.cached_at).getTime()
+      ? sourceCachedAt
+      : baseRate.cached_at;
+  return { amountMinor, cachedAt, isStale: isRateStale(baseRate.cached_at) || (!!sourceCachedAt && isRateStale(sourceCachedAt)) };
+}
+
+function convertToTryMinor(
   amountMinor: number,
   unitCode: string,
   rates: ValueUnitRate[]
@@ -75,12 +117,13 @@ export function convertToReferenceMinor(
 // dropping a debt from the total.
 export function sumToReferenceMinor(
   rows: { amountMinor: number; unitCode: string }[],
-  rates: ValueUnitRate[]
+  rates: ValueUnitRate[],
+  baseCode: string = getBaseCurrency()
 ): number {
   return rows.reduce(
     (sum, row) => {
       if (row.amountMinor === 0) return sum;
-      const converted = convertToReferenceMinor(row.amountMinor, row.unitCode, rates);
+      const converted = convertToReferenceMinor(row.amountMinor, row.unitCode, rates, baseCode);
       if (!converted) throw new Error(t('runtime.missingRate', { unit: row.unitCode }));
       return sum + converted.amountMinor;
     },
@@ -93,10 +136,23 @@ export function sumToReferenceMinor(
 // kur değiştikçe kaymaz.
 export function transactionToReferenceMinor(
   row: { amountMinor: number; unitCode: string; fxRateTryMinor?: number | null },
-  rates: ValueUnitRate[]
+  rates: ValueUnitRate[],
+  baseCode: string = getBaseCurrency()
 ): number {
+  if (baseCode !== 'TRY') {
+    // Ana birim cinsinden hareket olduğu gibi; diğerleri saklı TL kuru (varsa) üzerinden TL'ye,
+    // oradan ana birimin güncel kuruyla ana birime.
+    if (row.unitCode === baseCode) return row.amountMinor;
+    if (row.unitCode !== 'TRY' && row.fxRateTryMinor) {
+      const tryMinor = Math.round((row.amountMinor / 10 ** getValueUnit(row.unitCode).precision) * row.fxRateTryMinor);
+      const converted = tryMinorToBase(tryMinor, rates, baseCode, null);
+      if (!converted) throw new Error(t('runtime.missingRate', { unit: baseCode }));
+      return converted.amountMinor;
+    }
+    return sumToReferenceMinor([{ amountMinor: row.amountMinor, unitCode: row.unitCode }], rates, baseCode);
+  }
   if (row.unitCode !== 'TRY' && row.fxRateTryMinor) {
     return Math.round((row.amountMinor / 10 ** getValueUnit(row.unitCode).precision) * row.fxRateTryMinor);
   }
-  return sumToReferenceMinor([{ amountMinor: row.amountMinor, unitCode: row.unitCode }], rates);
+  return sumToReferenceMinor([{ amountMinor: row.amountMinor, unitCode: row.unitCode }], rates, 'TRY');
 }

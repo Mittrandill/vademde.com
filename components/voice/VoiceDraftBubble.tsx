@@ -9,6 +9,7 @@ import { createCounterparty } from '@/features/counterparties/api';
 import { guessCounterpartyType } from '@/features/counterparties/match';
 import { BANK_DOCUMENT_TYPES, COUNTERPARTY_LESS_DOCUMENT_TYPES } from '@/features/obligations/documentTypes';
 import { isForeignAmountWithheld } from '@/features/voice/route';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { useVoiceDraftStore } from '@/features/voice/store';
 import { t } from '@/i18n';
 import { queryKeys } from '@/services/queryKeys';
@@ -47,7 +48,7 @@ export function VoiceDraftBubble({ onCounterpartyCreated }: { onCounterpartyCrea
   const hasNoCounterparty =
     COUNTERPARTY_LESS_DOCUMENT_TYPES.has(draft.documentType ?? '') || draft.documentType === 'abonelik' || draft.direction === 'transfer';
   const hasBankField = BANK_DOCUMENT_TYPES.has(draft.documentType ?? '');
-  const amountWithheld = isForeignAmountWithheld(draft) && draft.amountMinor !== null;
+  const amountWithheld = isForeignAmountWithheld(draft, getBaseCurrency()) && draft.amountMinor !== null;
   // Ses en çok rakamlarda yanılır; tutar, tarih ve belge no düşük güven işareti olmasa da hep gösterilir.
   const review = [
     ...new Set(['amount', ...(draft.accountId || draft.transferToAccountId ? ['accounts'] : []), ...(draft.date ? ['date'] : []), ...(draft.documentNumber ? ['documentNumber'] : []), ...draft.lowConfidence]),

@@ -30,7 +30,7 @@ export interface ReminderContext {
 }
 
 export function buildReminderMessage(tone: ReminderTone, ctx: ReminderContext): string {
-  const amount = formatMinorAmount(ctx.amountMinor, ctx.currencyCode ?? 'TRY');
+  const amount = formatMinorAmount(ctx.amountMinor, ctx.currencyCode);
   const due = ctx.dueDate ? t('finance.reminder.templateDue', { date: dateFormatter.format(new Date(ctx.dueDate)) }) : '';
   const attachment = ctx.attachStatement ? t('finance.reminder.templateAttachment') : '';
   const first = ctx.name.trim().split(/\s+/)[0] || ctx.name;

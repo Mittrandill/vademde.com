@@ -1,6 +1,7 @@
 import { Text } from '@/components/primitives';
 import { convertToReferenceMinor, type ValueUnitRate } from '@/features/valueUnits/api';
 import { formatMinorAmount } from '@/utils/money';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { t } from '@/i18n';
 
 export function formatCacheAge(cachedAt: string): string {
@@ -25,9 +26,10 @@ export function ReferenceValueRow({
   rates: ValueUnitRate[] | undefined;
   isLoading: boolean;
 }) {
+  const baseCurrency = useBaseCurrency();
   if (isLoading) return null;
 
-  const reference = rates ? convertToReferenceMinor(amountMinor, unitCode, rates) : null;
+  const reference = rates ? convertToReferenceMinor(amountMinor, unitCode, rates, baseCurrency) : null;
   if (!reference) {
     return (
       <Text variant="caption" color="textSecondary">
@@ -39,7 +41,7 @@ export function ReferenceValueRow({
   return (
     <Text variant="caption" color="textSecondary">
       {t('finance.reference.approx', {
-        amount: formatMinorAmount(reference.amountMinor, 'TRY'),
+        amount: formatMinorAmount(reference.amountMinor, baseCurrency),
         stale: reference.isStale ? t('finance.reference.stale', { age: formatCacheAge(reference.cachedAt) }) : '',
       })}
     </Text>

@@ -4,7 +4,7 @@ export const accounts = {
     title: 'Hesaplar',
     newAccount: 'Yeni hesap',
     totalBalanceUpper: 'TOPLAM BAKİYE',
-    totalBalanceHint: 'Kredi kartları hariç hesap bakiyelerinizin TL karşılığı',
+    totalBalanceHint: 'Kredi kartları hariç hesap bakiyelerinizin {{base}} karşılığı',
     totalAccountsUpper: 'TOPLAM HESAP',
     allRecords: 'Tüm kayıtlar',
     cashUpper: 'KASA',
@@ -158,7 +158,7 @@ export const accounts = {
   valueUnits: {
     title: 'Döviz ve altın',
     newVault: 'Yeni kasa',
-    vaultsTotal: 'Kasalardaki TL karşılığı',
+    vaultsTotal: 'Kasalardaki {{base}} karşılığı',
     vaultsHint: 'Kalıcı saklanmaz; her açılışta güncel kurdan hesaplanır.',
     ratesUpdated: 'Kurlar {{age}} güncellendi',
     staleRates_one: ' · {{count}} kur eski',
@@ -171,9 +171,9 @@ export const accounts = {
     foreignObligations: 'Altın ve döviz borç / alacak · {{count}}',
     payable: 'Borç',
     receivable: 'Alacak',
-    currentRates: 'Güncel kurlar TL karşılığı',
+    currentRates: 'Güncel kurlar {{base}} karşılığı',
     noRate: 'kur yok',
-    noRateHint: 'Kuru olmayan birimlerde TL karşılığı gösterilmez; kayıt kendi biriminde tutulur.',
+    noRateHint: 'Kuru olmayan birimlerde {{base}} karşılığı gösterilmez; kayıt kendi biriminde tutulur.',
   },
   installments: {
     cardFallback: 'Kart',
@@ -289,7 +289,7 @@ export const accounts = {
     makeNegative: 'Bakiyeyi negatif yap',
     bankHint:
       'IBAN yalnızca sizin göreceğiniz şekilde saklanır; listelerde son 4 hanesi görünür. Hesap zaten ek hesap (KMH) kullanımdaysa işareti eksiye çevirin.',
-    cashHint: 'Bu kasada TL dışında döviz veya altın tutuyorsanız birimini seçin; bakiye ve hareketler bu birimde gösterilir.',
+    cashHint: 'Bu kasada {{base}} dışında döviz veya altın tutuyorsanız birimini seçin; bakiye ve hareketler bu birimde gösterilir.',
     saveFailed: 'Hesap kaydedilemedi',
   },
 };

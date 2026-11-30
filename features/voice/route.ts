@@ -39,16 +39,17 @@ function compact(params: Record<string, string | number | null | undefined>): Re
 
 // Hareket ve ödeme formları tutarı hesabın biriminde alır; yabancı para TL sayılmasın diye doldurulmaz.
 // Borç vermede de birim kaynak hesaba kilitlidir.
-export function isForeignAmountWithheld(draft: VoiceDraft): boolean {
-  return draft.currency !== 'TRY' && (draft.kind !== 'obligation' || draft.documentType === 'borc_verme');
+// baseCurrency: aktif çalışma alanının ana para birimi (varsayılan TRY — önceki davranış).
+export function isForeignAmountWithheld(draft: VoiceDraft, baseCurrency: string = 'TRY'): boolean {
+  return draft.currency !== baseCurrency && (draft.kind !== 'obligation' || draft.documentType === 'borc_verme');
 }
 
 export function voiceDraftRoute(
   draft: VoiceDraft,
-  options: { bankCode?: string | null; title?: string | null } = {}
+  options: { bankCode?: string | null; title?: string | null; baseCurrency?: string } = {}
 ): VoiceRoute | null {
   const description = draft.transcript.slice(0, 200);
-  const amountMinor = isForeignAmountWithheld(draft) ? null : draft.amountMinor;
+  const amountMinor = isForeignAmountWithheld(draft, options.baseCurrency) ? null : draft.amountMinor;
   if (draft.kind === 'obligation') {
     return {
       pathname: '/obligations/new',

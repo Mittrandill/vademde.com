@@ -7,6 +7,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { recordAiUsage } from '../_shared/aiUsage.ts';
 import { resolveDocumentParties } from '../_shared/documentParties.ts';
 import { categoryNameVariants } from '../_shared/categoryNames.ts';
+import { workspaceBaseCurrency } from '../_shared/baseCurrency.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SUPABASE_ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -271,7 +272,9 @@ function toMinor(value: unknown): number | null {
 // olabilir, bu yüzden sonda gelen ayıraç ondalık kabul edilir. Mantık utils/money.ts
 // içindeki parseAmount ile aynıdır; Edge Function ayrı bir Deno bundle'ı olduğundan
 // paylaşılmak yerine burada tekrarlanır.
-function parseAmountTextToMinor(value: unknown): number | null {
+// commaThousands: belge USD ise yalnızca virgüllü ve virgülden sonra tam 3 hane olan yazım
+// ("$1,234") binliktir. TL belgelerde virgül ondalıktır ("1,5") — bu durumda davranış değişmez.
+function parseAmountTextToMinor(value: unknown, commaThousands = false): number | null {
   if (typeof value !== 'string') return null;
   const cleaned = value.replace(/[^\d.,-]/g, '').trim();
   if (!cleaned || !/\d/.test(cleaned)) return null;
@@ -285,7 +288,8 @@ function parseAmountTextToMinor(value: unknown): number | null {
     const thousandsSeparator = decimalSeparator === ',' ? '.' : ',';
     normalized = cleaned.split(thousandsSeparator).join('').replace(decimalSeparator, '.');
   } else if (lastComma >= 0) {
-    normalized = cleaned.replace(',', '.');
+    normalized =
+      commaThousands && cleaned.length - lastComma - 1 === 3 ? cleaned.split(',').join('') : cleaned.replace(',', '.');
   } else if (lastDot >= 0) {
     // Yalnızca nokta belirsiz: son noktadan sonra tam 3 hane varsa binlik ayıracıdır
     // ("2.000" -> 2000), aksi halde ondalıktır ("12.50" -> 12.5).
@@ -705,7 +709,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const modelTotalMinor = toMinor(parsed.totalAmount);
-    const rawTotalMinor = parseAmountTextToMinor(parsed.totalAmountRaw);
+    const rawTotalMinor = parseAmountTextToMinor(parsed.totalAmountRaw, parsed.currency === 'USD');
     let totalAmountMinor = rawTotalMinor ?? modelTotalMinor ?? 0;
     let totalAmountConfidence: number | null = null;
 
@@ -969,7 +973,8 @@ Deno.serve(async (req: Request) => {
         document_type: parsed.documentType,
         direction: parsed.direction,
         total_amount_minor: totalAmountMinor,
-        currency_code: parsed.currency ?? 'TRY',
+        // Belgede para birimi okunamadıysa çalışma alanının ana birimi (TRY alanda: TRY, önceki davranış).
+        currency_code: parsed.currency ?? (await workspaceBaseCurrency(adminClient, document.workspace_id)),
         issue_date: parsed.issueDate ?? null,
         due_date: parsed.dueDate ?? null,
         document_number: parsed.documentNumber ?? null,

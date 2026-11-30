@@ -11,6 +11,7 @@ import {
 import { DOCUMENT_TYPE_LABEL } from '@/features/obligations/documentTypes';
 import { listValueUnitRates, sumToReferenceMinor } from '@/features/valueUnits/api';
 import { getValueUnit } from '@/features/valueUnits/units';
+import { getBaseCurrency } from '@/features/valueUnits/base';
 import { t } from '@/i18n';
 import { localizedRecord } from '@/i18n/localized';
 
@@ -491,13 +492,16 @@ export async function getCounterpartyStatement(
   // kuru olmayan eski kayıtlar için kur geçmişinden en yakın tarih, o da yoksa güncel kur
   // kullanılır ve satır "tahmini" işaretlenir. Satır tutarı kendi biriminde kalır.
   const [rates, history] = await Promise.all([listValueUnitRates(), listRateHistory()]);
+  // Ana birim TRY değilse yürüyen bakiye ana birimdedir: ana birimdeki satır olduğu gibi, diğerleri
+  // TL karşılığından kayıt tarihine en yakın ana birim kuruyla çevrilir. TRY'de bu dal çalışmaz.
+  const base = getBaseCurrency(workspaceId);
   const paymentById = new Map(visiblePayments.map((p) => [p.id, p]));
   // Kuru hiç bulunamayan bir satırdan sonra TL bakiye bilinemez: o satırdan itibaren yürüyen
   // bakiye boş ("—") gösterilir, satırda "kur bulunamadı" yazar (bkz. counterparties/[id].tsx).
   let running: number | null = 0;
   for (const entry of entries) {
     let rate: number | null = null;
-    if (entry.currencyCode !== 'TRY') {
+    if (entry.currencyCode !== 'TRY' && entry.currencyCode !== base) {
       if (entry.kind === 'document') rate = obligationById.get(entry.obligationId as string)?.fx_rate_try_minor ?? null;
       else if (entry.kind === 'payment') {
         const payment = paymentById.get(entry.key.slice(2));
@@ -509,7 +513,14 @@ export async function getCounterpartyStatement(
       }
       entry.fxRateTryMinor = rate;
     }
-    const effectTry = toTryMinor(entry.balanceEffectMinor, entry.currencyCode, rate);
+    let effectTry = toTryMinor(entry.balanceEffectMinor, entry.currencyCode, rate);
+    if (base !== 'TRY') {
+      if (entry.currencyCode === base) effectTry = entry.balanceEffectMinor;
+      else if (effectTry !== null && effectTry !== 0) {
+        const baseRate = nearestHistoricalRate(history, base, entry.date) ?? rates.find((r) => r.unit_code === base)?.try_equivalent_minor ?? null;
+        effectTry = baseRate ? Math.round((effectTry * 10 ** getValueUnit(base).precision) / baseRate) : null;
+      }
+    }
     running = running === null || effectTry === null ? null : running + effectTry;
     entry.runningBalanceMinor = running;
   }

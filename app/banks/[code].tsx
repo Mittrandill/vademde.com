@@ -11,6 +11,7 @@ import { listObligations, ACTIVE_OBLIGATION_STATUSES } from '@/features/obligati
 import { listAccounts, type Account } from '@/features/accounts/api';
 import { getAccountBalances } from '@/features/reports/api';
 import { useWorkspaceStore } from '@/store/workspaceStore';
+import { useBaseCurrency } from '@/features/valueUnits/base';
 import { formatMinorAmount } from '@/utils/money';
 import { maskIban } from '@/utils/iban';
 import { queryKeys } from '@/services/queryKeys';
@@ -75,8 +76,9 @@ export default function BankDetailScreen() {
   const loans = loansQuery.data ?? [];
   const cheques = chequesQuery.data ?? [];
 
-  const assetMinor = plainAccounts.filter((a) => a.currency_code === 'TRY').reduce((sum, a) => sum + balanceOf(a), 0);
-  const cardDebtMinor = cards.filter((a) => a.currency_code === 'TRY').reduce((sum, a) => sum + Math.abs(balanceOf(a)), 0);
+  const baseCurrency = useBaseCurrency();
+  const assetMinor = plainAccounts.filter((a) => a.currency_code === baseCurrency).reduce((sum, a) => sum + balanceOf(a), 0);
+  const cardDebtMinor = cards.filter((a) => a.currency_code === baseCurrency).reduce((sum, a) => sum + Math.abs(balanceOf(a)), 0);
 
   const counts = [
     plainAccounts.length ? t('banks.accountCount', { count: plainAccounts.length }) : null,
@@ -110,7 +112,7 @@ export default function BankDetailScreen() {
               key={a.id}
               leading={<BankLogo bankCode={a.bank_code} fallbackIcon="business-outline" size={34} />}
               title={a.name}
-              subtitle={[a.iban ? maskIban(a.iban) : null, a.currency_code !== 'TRY' ? a.currency_code : null].filter(Boolean).join(' · ') || undefined}
+              subtitle={[a.iban ? maskIban(a.iban) : null, a.currency_code !== baseCurrency ? a.currency_code : null].filter(Boolean).join(' · ') || undefined}
               value={formatMinorAmount(balanceOf(a), a.currency_code)}
               onPress={() => router.push(`/accounts/${a.id}`)}
             />

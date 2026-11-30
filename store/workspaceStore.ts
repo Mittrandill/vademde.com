@@ -7,6 +7,14 @@ interface WorkspaceState {
   setActiveWorkspaceId: (workspaceId: string | null) => void;
   balanceHidden: boolean;
   toggleBalanceHidden: () => void;
+  /**
+   * Çalışma alanı başına ana (raporlama) para birimi — workspaces.default_value_unit_code'un
+   * kalıcı kopyası. Toplamlar ve varsayılan para birimi buradan senkron okunur; böylece
+   * React dışı kod ve çevrimdışı açılış da doğru birimi bilir. Kayıt yoksa 'TRY' varsayılır
+   * (bkz. features/valueUnits/base.ts).
+   */
+  baseCurrencyByWorkspace: Record<string, string>;
+  setBaseCurrencies: (entries: Record<string, string>) => void;
 }
 
 // docs/00-vizyon-ve-strateji.md §2.4 — kullanıcı üst menüden çalışma alanını değiştirir;
@@ -18,6 +26,9 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       setActiveWorkspaceId: (workspaceId) => set({ activeWorkspaceId: workspaceId }),
       balanceHidden: false,
       toggleBalanceHidden: () => set((state) => ({ balanceHidden: !state.balanceHidden })),
+      baseCurrencyByWorkspace: {},
+      setBaseCurrencies: (entries) =>
+        set((state) => ({ baseCurrencyByWorkspace: { ...state.baseCurrencyByWorkspace, ...entries } })),
     }),
     {
       name: 'vademde-active-workspace',
